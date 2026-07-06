@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f08c5a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>我が家の献立</title>
+<style>
+  :root {
+    --main: #f08c5a;
+    --main-dark: #e06b3a;
+    --bg: #fdf6ee;
+    --card: #ffffff;
+    --text: #5d4037;
+    --gray: #b0a49a;
+    --line: #f3e9dd;
+    --cream: #f6e7c9;
+    --green: #8bb06e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 110px;
+  }
+  header {
+    background: var(--main);
+    color: #fff;
+    padding: 18px;
+    text-align: center;
+    font-size: 19px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  #helpBtn {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.7);
+    background: none;
+    color: #fff;
+    font-size: 17px;
+    font-weight: bold;
+  }
+
+  /* ヘルプ画面 */
+  #helpOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 30;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #helpOverlay.open { display: block; }
+  #helpOverlay .help-head {
+    background: var(--main);
+    color: #fff;
+    padding: 18px;
+    font-size: 19px;
+    font-weight: bold;
+    text-align: center;
+    letter-spacing: 2px;
+    position: sticky;
+    top: 0;
+  }
+  #helpOverlay .close {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: none;
+    color: #fff;
+    font-size: 22px;
+  }
+  #helpOverlay .body { padding: 16px 16px 40px; }
+  .help-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(140,100,60,.06);
+    font-size: 14px;
+    line-height: 1.9;
+  }
+  .help-card h3 { font-size: 16px; color: var(--main-dark); margin-bottom: 6px; }
+  .help-card b { color: var(--main-dark); }
+  .page { display: none; padding: 16px; }
+  .page.active { display: block; }
+  h2 { font-size: 17px; margin: 12px 0 10px; color: var(--main-dark); letter-spacing: 1px; }
+
+  /* 入力欄 */
+  .input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .input-row input, .input-row select {
+    flex: 1;
+    padding: 14px 18px;
+    font-size: 16px;
+    border: 1.5px solid var(--line);
+    border-radius: 22px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+    font-family: inherit;
+  }
+  .input-row input::placeholder { color: var(--gray); }
+  .input-row button {
+    padding: 0 22px;
+    font-size: 16px;
+    border: none;
+    border-radius: 22px;
+    background: var(--main);
+    color: #fff;
+    font-weight: bold;
+  }
+  .input-row button:active { background: var(--main-dark); }
+
+  /* 種類の選択（主菜・副菜・汁物） */
+  .type-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .type-row button {
+    flex: 1;
+    padding: 10px;
+    font-size: 15px;
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    background: #fff;
+    color: var(--gray);
+    font-family: inherit;
+  }
+  .type-row button.sel {
+    background: var(--main);
+    border-color: var(--main);
+    color: #fff;
+    font-weight: bold;
+  }
+
+  /* 予測変換の候補チップ */
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .suggest button {
+    border: 1.5px solid var(--main);
+    background: #fff;
+    color: var(--main-dark);
+    font-size: 15px;
+    padding: 8px 16px;
+    border-radius: 18px;
+  }
+  .suggest button:active { background: var(--cream); }
+
+  /* カテゴリ見出し */
+  .cat-title { font-size: 14px; font-weight: bold; color: var(--main-dark); margin: 16px 0 6px 4px; }
+
+  /* リスト */
+  ul.list { list-style: none; background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 8px rgba(140,100,60,.06); }
+  ul.list li {
+    display: flex; align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    font-size: 16px;
+  }
+  ul.list li:last-child { border-bottom: none; }
+  ul.list li .name { flex: 1; }
+  ul.list li .del { color: var(--gray); font-size: 18px; padding: 4px 8px; border: none; background: none; }
+  ul.list li .low {
+    border: 1.5px solid var(--main);
+    background: #fff;
+    color: var(--main-dark);
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 14px;
+    margin-right: 4px;
+    white-space: nowrap;
+  }
+  ul.list li .low.on { background: var(--cream); border-color: var(--cream); }
+  .empty { color: var(--gray); text-align: center; padding: 28px; font-size: 14px; }
+
+  /* チェック */
+  .check {
+    width: 26px; height: 26px;
+    border: 2px solid var(--main);
+    border-radius: 50%;
+    margin-right: 12px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 14px;
+  }
+  li.done .check { background: var(--main); }
+  li.done .name { text-decoration: line-through; color: var(--gray); }
+
+  /* レシピカード */
+  .recipe-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 8px rgba(140,100,60,.06);
+  }
+  .recipe-card .title { font-weight: bold; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .recipe-card .title .nm { flex: 1; }
+  .recipe-card .ing { color: var(--gray); font-size: 13px; margin-top: 4px; }
+  .recipe-card .stars { font-size: 13px; letter-spacing: -2px; padding: 4px 6px; min-width: 52px; text-align: right; }
+  .recipe-card .solo {
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--gray);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+  .recipe-card .solo.on { border-color: var(--main); background: var(--cream); color: var(--main-dark); font-weight: bold; }
+  .menu-day .subdel {
+    border: none;
+    background: none;
+    color: var(--gray);
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 10px;
+    background: var(--cream);
+    color: var(--main-dark);
+    white-space: nowrap;
+    font-weight: normal;
+  }
+  .badge.b副菜 { background: #e3efd8; color: #5e7d43; }
+  .badge.b汁物 { background: #dcebf5; color: #4a7391; }
+  .del { color: var(--gray); font-size: 18px; border: none; background: none; }
+
+  /* 献立表 */
+  .menu-day {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    display: flex; align-items: center;
+    box-shadow: 0 2px 8px rgba(140,100,60,.06);
+  }
+  .menu-day.cooked { opacity: .65; }
+  .menu-day.cooked .meal-name { text-decoration: line-through; color: var(--gray); }
+  .menu-day .day {
+    font-weight: bold;
+    width: 40px; height: 40px;
+    background: var(--cream);
+    color: var(--main-dark);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-right: 12px; flex-shrink: 0;
+  }
+  .menu-day .meal { flex: 1; font-size: 16px; }
+  .menu-day .meal .sub { color: var(--text); font-size: 13px; opacity: .85; }
+  .menu-day .meal .have { color: var(--gray); font-size: 12px; }
+  .menu-day .btns { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .menu-day .reroll { border: none; background: none; font-size: 18px; padding: 2px 6px; }
+  .menu-day .cook {
+    border: 1.5px solid var(--green);
+    background: #fff;
+    color: var(--green);
+    font-size: 13px;
+    font-weight: bold;
+    padding: 5px 10px;
+    border-radius: 14px;
+    white-space: nowrap;
+  }
+  .menu-day.cooked .cook { background: var(--green); color: #fff; }
+  .big-btn {
+    width: 100%;
+    padding: 16px;
+    font-size: 17px;
+    font-weight: bold;
+    border: none;
+    border-radius: 24px;
+    background: var(--main);
+    color: #fff;
+    margin: 12px 0;
+    letter-spacing: 1px;
+    font-family: inherit;
+  }
+  .big-btn:active { background: var(--main-dark); }
+  .hint { font-size: 13px; color: var(--gray); margin-bottom: 10px; line-height: 1.6; }
+
+  /* 曜日ルール・データの引っ越し */
+  details {
+    background: var(--card);
+    border-radius: 16px;
+    margin: 12px 0;
+    box-shadow: 0 2px 8px rgba(140,100,60,.06);
+  }
+  details summary {
+    padding: 14px 18px;
+    font-weight: bold;
+    font-size: 15px;
+    color: var(--main-dark);
+    cursor: pointer;
+    list-style: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details .inner { padding: 0 18px 14px; }
+  .rule-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .rule-row .d { font-weight: bold; color: var(--main-dark); width: 24px; }
+  .rule-row select {
+    flex: 1;
+    padding: 10px 14px;
+    font-size: 15px;
+    border: 1.5px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .mini-btn {
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
+    border: 1.5px solid var(--main);
+    border-radius: 18px;
+    background: #fff;
+    color: var(--main-dark);
+    font-weight: bold;
+    margin-bottom: 8px;
+    font-family: inherit;
+  }
+  .mini-btn:active { background: var(--cream); }
+
+  /* お知らせトースト */
+  #toast {
+    position: fixed;
+    bottom: 110px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 22px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s;
+    z-index: 20;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: .92; }
+
+  /* タブバー（うさぎさん） */
+  nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: #fff;
+    border-top: 1px solid var(--line);
+    display: flex;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  }
+  nav button {
+    flex: 1;
+    border: none; background: none;
+    font-size: 12px;
+    color: var(--gray);
+    font-family: inherit;
+  }
+  nav button svg { display: block; margin: 0 auto 2px; width: 46px; height: 46px; opacity: .55; }
+  nav button.active { color: var(--main-dark); font-weight: bold; }
+  nav button.active svg { opacity: 1; }
+  nav button.active .label { border-bottom: 3px solid var(--main); padding-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<header>🍳 我が家の献立<button id="helpBtn" onclick="document.getElementById('helpOverlay').classList.add('open')">？</button></header>
+
+<!-- ヘルプ画面 -->
+<div id="helpOverlay">
+  <div class="help-head">📖 使い方ガイド<button class="close" onclick="document.getElementById('helpOverlay').classList.remove('open')">✕</button></div>
+  <div class="body">
+
+    <div class="help-card">
+      <h3>🌸 このアプリでできること</h3>
+      家にある食材から<b>1週間の献立</b>を自動で提案して、足りないものを<b>買い物リスト</b>にしてくれるアプリです。毎日の「今日なに作ろう…」から卒業！
+    </div>
+
+    <div class="help-card">
+      <h3>🥕 食材タブ</h3>
+      家にある食材を登録する場所。<br>
+      ・文字を打つと<b>候補がポンと出る</b>ので、タップするだけで登録<br>
+      ・カテゴリ（野菜・お肉…）に<b>自動で仕分け</b>されます<br>
+      ・食材の<b>名前をタップすると❄️冷凍マーク</b>（もう一度で解除）<br>
+      ・🧂調味料と🍚主食は<b>常備品</b>。料理しても減りません。切れそうになったら「<b>切れそう</b>」をタップ→買い物リストへ
+    </div>
+
+    <div class="help-card">
+      <h3>📖 メニュータブ</h3>
+      我が家の定番メニューを登録する場所。<br>
+      ・<b>主菜・副菜・汁物</b>の種類を選んで、名前と使う食材を入力<br>
+      ・<b>⭐をタップで評価</b>：⭐⭐⭐大好き（よく出る）／⭐⭐ふつう／⭐いまいち（出にくい）<br>
+      ・<b>✏️で修正</b>：入力欄に呼び出されるので、直して「更新」<br>
+      ・主菜の<b>🍱セット/🍛単品OK</b>をタップで切替。単品OKにすると、その日は副菜・汁物なしに<br>
+      ・下の「💾 データの引っ越し」でバックアップも取れます
+    </div>
+
+    <div class="help-card">
+      <h3>🍽 献立タブ</h3>
+      「<b>🎲 献立をつくる！</b>」を押すと、月〜日の献立（主菜＋副菜＋汁物）ができます。<br>
+      ・<b>今ある食材が多く使えるメニューを優先</b>して選びます<br>
+      ・最近作ったものは出にくい（マンネリ防止）<br>
+      ・🔄でその日だけ選び直し。副菜・汁物の横の✕で「今日はこれ作らない」と外せる<br>
+      ・「<b>⚙️ 曜日のルール</b>」で「金曜はカレー」「日曜は外食」も設定OK<br>
+      ・作ったら「<b>作った！</b>」をタップ→使った食材が自動で減ります（押し間違いはもう一度タップで戻せます）
+    </div>
+
+    <div class="help-card">
+      <h3>🛒 買い物タブ</h3>
+      献立に必要で家にない食材が<b>自動で並びます</b>。<br>
+      ・お店で買ったら<b>チェック</b>→「今ある食材」に自動で入ります<br>
+      ・自分で好きなものを追加してもOK
+    </div>
+
+    <div class="help-card">
+      <h3>💡 使い方のコツ</h3>
+      ・<b>迷ったら分けない！</b>（冷凍/生、オイル/ノンオイルなど）。ざっくり管理が長続きのコツ<br>
+      ・レシピの材料に書く調味料は、家にあるなら登録しておくと買い物リストが正確に<br>
+      ・「醤油」と打っても「しょうゆ」に自動でまとまるので表記は気にしなくてOK<br>
+      ・一度登録した食材は覚えて、次から予測に出てきます
+    </div>
+
+    <div class="help-card">
+      <h3>🐰 週1回のおすすめルーティン</h3>
+      ① 冷蔵庫を見ながら食材タブをサッと更新<br>
+      ② 「🎲 献立をつくる！」→ 気に入らない日は🔄<br>
+      ③ 買い物タブを見ながらお買い物＆チェック<br>
+      ④ 毎日作ったら「作った！」をポチッ<br>
+      これだけで1週間まわります✨
+    </div>
+
+  </div>
+</div>
+
+<!-- 食材ページ -->
+<div class="page active" id="page-zairyo">
+  <h2>今ある食材</h2>
+  <div class="hint">🧂調味料・🍚主食は常備品あつかい。「作った！」でも減りません。切れそうになったら「切れそう」をタップ→買い物リストへ<br>❄️ 食材の名前をタップすると冷凍マークが付きます（もう一度タップで解除）</div>
+  <div class="input-row">
+    <input type="text" id="zairyoInput" placeholder="例：にんじん（「に」で候補が出るよ）" enterkeyhint="done">
+    <button onclick="addZairyo()">追加</button>
+  </div>
+  <div class="suggest" id="zairyoSuggest"></div>
+  <div id="zairyoList"></div>
+  <div class="empty" id="zairyoEmpty">食材を追加してね</div>
+</div>
+
+<!-- レシピページ -->
+<div class="page" id="page-recipe">
+  <h2>よく作るメニュー</h2>
+  <div class="hint">種類を選んで、メニュー名と使う食材（「、」区切り）を入れてね<br>⭐をタップで評価（⭐⭐⭐大好き＝よく出る、⭐いまいち＝出にくい）</div>
+  <div class="type-row" id="typeRow">
+    <button class="sel" onclick="setType('主菜', this)">🍖 主菜</button>
+    <button onclick="setType('副菜', this)">🥗 副菜</button>
+    <button onclick="setType('汁物', this)">🍲 汁物</button>
+  </div>
+  <div class="input-row">
+    <input type="text" id="recipeName" placeholder="例：カレー" enterkeyhint="next">
+  </div>
+  <div class="input-row">
+    <input type="text" id="recipeIng" placeholder="例：じゃがいも、にんじん、玉ねぎ、豚肉" enterkeyhint="done">
+    <button id="recipeAddBtn" onclick="addRecipe()">追加</button>
+  </div>
+  <div id="recipeList"></div>
+  <div class="empty" id="recipeEmpty">定番メニューを登録してね</div>
+
+  <details>
+    <summary>💾 データの引っ越し（書き出し・復元）</summary>
+    <div class="inner">
+      <div class="hint">メニューや食材のデータをファイルに保存できます。iPhoneに引っ越す時や、バックアップに使ってね</div>
+      <button class="mini-btn" onclick="exportData()">📤 データを書き出す</button>
+      <button class="mini-btn" onclick="document.getElementById('importFile').click()">📥 ファイルから復元する</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+  </details>
+</div>
+
+<!-- 献立ページ -->
+<div class="page" id="page-menu">
+  <h2>1週間の献立</h2>
+  <button class="big-btn" onclick="makeMenu()">🎲 献立をつくる！</button>
+
+  <details>
+    <summary>⚙️ 曜日のルール設定</summary>
+    <div class="inner">
+      <div class="hint">「金曜はカレー」「日曜は外食」みたいな我が家ルールを設定できます</div>
+      <div id="ruleRows"></div>
+    </div>
+  </details>
+
+  <div class="hint">今ある食材が多く使えるメニューを優先。最近作ったものは出にくくなります。🔄で1日だけ変更、「作った！」で使った食材が自動で減ります</div>
+  <div id="menuList"></div>
+</div>
+
+<!-- 買い物ページ -->
+<div class="page" id="page-shopping">
+  <h2>買い物リスト</h2>
+  <div class="hint">献立に必要で、家にない食材です。チェックすると「今ある食材」に追加されます</div>
+  <div class="input-row">
+    <input type="text" id="shopInput" placeholder="自分で追加もできるよ" enterkeyhint="done">
+    <button onclick="addShop()">追加</button>
+  </div>
+  <div class="suggest" id="shopSuggest"></div>
+  <ul class="list" id="shopList"></ul>
+  <div class="empty" id="shopEmpty">献立をつくると自動で出てきます</div>
+</div>
+
+<!-- うさぎタブバー -->
+<div id="toast"></div>
+
+<nav>
+  <button class="active" onclick="showPage('zairyo', this)">
+    <svg viewBox="0 0 60 60"><g><ellipse cx="24" cy="14" rx="5" ry="12" fill="#f3e2c7" transform="rotate(-12 24 14)"/><ellipse cx="36" cy="14" rx="5" ry="12" fill="#f3e2c7" transform="rotate(12 36 14)"/><ellipse cx="24" cy="16" rx="2.4" ry="8" fill="#f8c8b0" transform="rotate(-12 24 16)"/><ellipse cx="36" cy="16" rx="2.4" ry="8" fill="#f8c8b0" transform="rotate(12 36 16)"/><circle cx="30" cy="32" r="15" fill="#f3e2c7"/><circle cx="25" cy="30" r="1.8" fill="#5d4037"/><circle cx="35" cy="30" r="1.8" fill="#5d4037"/><path d="M28 35 q2 2 4 0" stroke="#5d4037" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M42 38 l7 12" stroke="#e8843c" stroke-width="6" stroke-linecap="round"/><path d="M41 36 q4 -4 7 -2" stroke="#7cb342" stroke-width="2.6" fill="none" stroke-linecap="round"/></g></svg>
+    <span class="label">食材</span>
+  </button>
+  <button onclick="showPage('recipe', this)">
+    <svg viewBox="0 0 60 60"><g><ellipse cx="24" cy="12" rx="5" ry="12" fill="#f3e2c7" transform="rotate(-12 24 12)"/><ellipse cx="36" cy="12" rx="5" ry="12" fill="#f3e2c7" transform="rotate(12 36 12)"/><ellipse cx="24" cy="14" rx="2.4" ry="8" fill="#f8c8b0" transform="rotate(-12 24 14)"/><ellipse cx="36" cy="14" rx="2.4" ry="8" fill="#f8c8b0" transform="rotate(12 36 14)"/><circle cx="30" cy="30" r="14" fill="#f3e2c7"/><circle cx="25" cy="28" r="1.8" fill="#5d4037"/><circle cx="35" cy="28" r="1.8" fill="#5d4037"/><path d="M28 33 q2 2 4 0" stroke="#5d4037" stroke-width="1.4" fill="none" stroke-linecap="round"/><rect x="18" y="40" width="24" height="16" rx="2" fill="#a5c88a"/><line x1="30" y1="40" x2="30" y2="56" stroke="#8bb06e" stroke-width="2"/></g></svg>
+    <span class="label">メニュー</span>
+  </button>
+  <button onclick="showPage('menu', this)">
+    <svg viewBox="0 0 60 60"><g><ellipse cx="24" cy="10" rx="5" ry="11" fill="#f3e2c7" transform="rotate(-12 24 10)"/><ellipse cx="36" cy="10" rx="5" ry="11" fill="#f3e2c7" transform="rotate(12 36 10)"/><ellipse cx="24" cy="12" rx="2.4" ry="7" fill="#f8c8b0" transform="rotate(-12 24 12)"/><ellipse cx="36" cy="12" rx="2.4" ry="7" fill="#f8c8b0" transform="rotate(12 36 12)"/><circle cx="30" cy="27" r="13" fill="#f3e2c7"/><circle cx="25" cy="25" r="1.8" fill="#5d4037"/><circle cx="35" cy="25" r="1.8" fill="#5d4037"/><path d="M28 30 q2 2 4 0" stroke="#5d4037" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M14 44 h32 v6 a8 8 0 0 1 -8 8 h-16 a8 8 0 0 1 -8 -8 z" fill="#e8843c"/><rect x="12" y="42" width="36" height="4" rx="2" fill="#d96f2b"/><circle cx="14" cy="38" r="3" fill="#fff" opacity=".8"/><circle cx="19" cy="34" r="2.2" fill="#fff" opacity=".6"/></g></svg>
+    <span class="label">献立</span>
+  </button>
+  <button onclick="showPage('shopping', this)">
+    <svg viewBox="0 0 60 60"><g><ellipse cx="38" cy="12" rx="4.4" ry="10" fill="#f3e2c7" transform="rotate(-10 38 12)"/><ellipse cx="48" cy="12" rx="4.4" ry="10" fill="#f3e2c7" transform="rotate(14 48 12)"/><ellipse cx="38" cy="14" rx="2" ry="6.6" fill="#f8c8b0" transform="rotate(-10 38 14)"/><ellipse cx="48" cy="14" rx="2" ry="6.6" fill="#f8c8b0" transform="rotate(14 48 14)"/><circle cx="43" cy="27" r="11" fill="#f3e2c7"/><circle cx="39" cy="25" r="1.6" fill="#5d4037"/><circle cx="47" cy="25" r="1.6" fill="#5d4037"/><path d="M41 30 q2 2 4 0" stroke="#5d4037" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M8 34 h26 l-3 16 h-20 z" fill="#c9a26b"/><path d="M8 34 h26 l-3 16 h-20 z" fill="none" stroke="#b08a52" stroke-width="1.4"/><circle cx="15" cy="31" r="4" fill="#e8843c"/><circle cx="22" cy="30" r="4" fill="#8bb06e"/><circle cx="28" cy="31" r="3.4" fill="#a05a2c"/><circle cx="14" cy="53" r="3" fill="#8d6e63"/><circle cx="28" cy="53" r="3" fill="#8d6e63"/></g></svg>
+    <span class="label">買い物</span>
+  </button>
+</nav>
+
+<script>
+// ===== よく使う食材の辞書（予測変換＆カテゴリ分け用） =====
+// [表示名, ひらがな読み, カテゴリ]
+const FOODS = [
+  ["にんじん","にんじん","野菜"],["にんにく","にんにく","野菜"],["にら","にら","野菜"],
+  ["じゃがいも","じゃがいも","野菜"],["玉ねぎ","たまねぎ","野菜"],["長ねぎ","ながねぎ","野菜"],
+  ["ねぎ","ねぎ","野菜"],["キャベツ","きゃべつ","野菜"],["白菜","はくさい","野菜"],
+  ["レタス","れたす","野菜"],["ほうれん草","ほうれんそう","野菜"],["小松菜","こまつな","野菜"],
+  ["ブロッコリー","ぶろっこりー","野菜"],["トマト","とまと","野菜"],["ミニトマト","みにとまと","野菜"],
+  ["きゅうり","きゅうり","野菜"],["なす","なす","野菜"],["ピーマン","ぴーまん","野菜"],
+  ["パプリカ","ぱぷりか","野菜"],["大根","だいこん","野菜"],["かぶ","かぶ","野菜"],
+  ["ごぼう","ごぼう","野菜"],["れんこん","れんこん","野菜"],["さつまいも","さつまいも","野菜"],
+  ["かぼちゃ","かぼちゃ","野菜"],["もやし","もやし","野菜"],["しめじ","しめじ","野菜"],
+  ["えのき","えのき","野菜"],["しいたけ","しいたけ","野菜"],["まいたけ","まいたけ","野菜"],
+  ["エリンギ","えりんぎ","野菜"],["アスパラ","あすぱら","野菜"],["オクラ","おくら","野菜"],
+  ["ズッキーニ","ずっきーに","野菜"],["しょうが","しょうが","野菜"],["なめこ","なめこ","野菜"],
+  ["豚肉","ぶたにく","お肉"],["豚こま","ぶたこま","お肉"],["豚バラ","ぶたばら","お肉"],
+  ["牛肉","ぎゅうにく","お肉"],["鶏肉","とりにく","お肉"],["鶏もも","とりもも","お肉"],
+  ["鶏むね","とりむね","お肉"],["ささみ","ささみ","お肉"],["ひき肉","ひきにく","お肉"],
+  ["ベーコン","べーこん","お肉"],["ハム","はむ","お肉"],["ソーセージ","そーせーじ","お肉"],
+  ["ウインナー","ういんなー","お肉"],
+  ["鮭","さけ","魚介"],["さば","さば","魚介"],["さんま","さんま","魚介"],
+  ["ぶり","ぶり","魚介"],["たら","たら","魚介"],["あじ","あじ","魚介"],
+  ["えび","えび","魚介"],["いか","いか","魚介"],["しらす","しらす","魚介"],
+  ["ツナ缶","つなかん","魚介"],["さば缶","さばかん","魚介"],
+  ["卵","たまご","卵・豆腐・乳製品"],["豆腐","とうふ","卵・豆腐・乳製品"],
+  ["納豆","なっとう","卵・豆腐・乳製品"],["油揚げ","あぶらあげ","卵・豆腐・乳製品"],
+  ["厚揚げ","あつあげ","卵・豆腐・乳製品"],["牛乳","ぎゅうにゅう","卵・豆腐・乳製品"],
+  ["チーズ","ちーず","卵・豆腐・乳製品"],["バター","ばたー","卵・豆腐・乳製品"],
+  ["ヨーグルト","よーぐると","卵・豆腐・乳製品"],["豆乳","とうにゅう","卵・豆腐・乳製品"],
+  ["生クリーム","なまくりーむ","卵・豆腐・乳製品"],["うずらの卵","うずらのたまご","卵・豆腐・乳製品"],
+  ["水煮大豆","みずにだいず","卵・豆腐・乳製品"],["ミックスビーンズ","みっくすびーんず","卵・豆腐・乳製品"],
+  ["ごはん","ごはん","主食"],["米","こめ","主食"],["パン","ぱん","主食"],
+  ["食パン","しょくぱん","主食"],["うどん","うどん","主食"],["そば","そば","主食"],
+  ["パスタ","ぱすた","主食"],["そうめん","そうめん","主食"],["中華麺","ちゅうかめん","主食"],
+  ["餅","もち","主食"],
+  ["わかめ","わかめ","その他"],["ひじき","ひじき","その他"],["のり","のり","その他"],
+  ["こんにゃく","こんにゃく","その他"],["しらたき","しらたき","その他"],
+  ["キムチ","きむち","その他"],["梅干し","うめぼし","その他"],["りんご","りんご","その他"],
+  ["バナナ","ばなな","その他"],["みかん","みかん","その他"],["レモン","れもん","その他"],
+  ["カレールー","かれーるー","調味料"],["シチュールー","しちゅーるー","調味料"],
+  ["みそ","みそ","調味料"],["しょうゆ","しょうゆ","調味料"],["みりん","みりん","調味料"],
+  ["料理酒","りょうりしゅ","調味料"],["砂糖","さとう","調味料"],["塩","しお","調味料"],
+  ["マヨネーズ","まよねーず","調味料"],["ケチャップ","けちゃっぷ","調味料"],
+  ["ソース","そーす","調味料"],["ポン酢","ぽんず","調味料"],
+  ["ドレッシング","どれっしんぐ","調味料"],["サラダ油","さらだあぶら","調味料"],
+  ["ごま油","ごまあぶら","調味料"],["オリーブオイル","おりーぶおいる","調味料"],
+  ["片栗粉","かたくりこ","調味料"],["小麦粉","こむぎこ","調味料"],["パン粉","ぱんこ","調味料"],
+  ["だしの素","だしのもと","調味料"],["コンソメ","こんそめ","調味料"],
+  ["鶏ガラスープの素","とりがらすーぷのもと","調味料"],
+  ["トマト缶","とまとかん","野菜"],
+  ["冷凍ハンバーグ","れいとうはんばーぐ","お肉"],["チャーシュー","ちゃーしゅー","お肉"],
+  ["牛こま肉","ぎゅうこまにく","お肉"],["合い挽き肉","あいびきにく","お肉"],
+  ["鶏ひき肉","とりひきにく","お肉"],["豚ひき肉","ぶたひきにく","お肉"],
+  ["サバ缶","さばかん","魚介"],["イワシ缶","いわしかん","魚介"],
+  ["オイルサーディン缶","おいるさーでぃんかん","魚介"],["冷凍サバ","れいとうさば","魚介"],
+  ["冷凍ネギトロ","れいとうねぎとろ","魚介"],
+  ["冷やし中華めん","ひやしちゅうかめん","主食"],["焼きそば麺","やきそばめん","主食"],
+  ["乾麺そば","かんめんそば","主食"],["冷凍トッポギ","れいとうとっぽぎ","主食"],
+  ["だしつゆ","だしつゆ","調味料"],["めんつゆ","めんつゆ","調味料"],
+  ["カレー粉","かれーこ","調味料"],["塩コショウ","しおこしょう","調味料"],
+  ["こしょう","こしょう","調味料"],["白ごま","しろごま","調味料"],
+  ["お好みソース","おこのみそーす","調味料"],["焼肉のタレ","やきにくのたれ","調味料"],
+  ["とんかつソース","とんかつそーす","調味料"],
+  ["胡麻和えの素","ごまあえのもと","調味料"],["シチューの素","しちゅーのもと","調味料"],
+  ["酒粕","さけかす","調味料"],["甘こうじ甘味料","あまこうじかんみりょう","調味料"],
+  ["はちみつ","はちみつ","調味料"],["酢","す","調味料"],
+  ["メンマ","めんま","その他"],["塩昆布","しおこんぶ","その他"],
+  ["とろろ昆布","とろろこんぶ","その他"],["麩","ふ","その他"],
+  ["はちみつ梅","はちみつうめ","その他"],
+  ["甘酢","あまず","調味料"],["オイスターソース","おいすたーそーす","調味料"],
+  ["レモン汁","れもんじる","調味料"],["米粉","こめこ","調味料"],
+  ["きな粉","きなこ","調味料"],["うなぎのタレ","うなぎのたれ","調味料"],
+  ["ワサビ","わさび","調味料"],["カラシ","からし","調味料"],
+  ["マスタード","ますたーど","調味料"],["コチュジャン","こちゅじゃん","調味料"],
+  ["豆板醤","とうばんじゃん","調味料"],["フライオニオン","ふらいおにおん","調味料"],
+  ["糸こんにゃく","いとこんにゃく","その他"]
+];
+const CAT_ORDER = ["野菜", "お肉", "魚介", "卵・豆腐・乳製品", "主食", "調味料", "その他"];
+const CAT_ICON = { "野菜":"🥕", "お肉":"🍖", "魚介":"🐟", "卵・豆腐・乳製品":"🥚", "主食":"🍚", "調味料":"🧂", "その他":"🧺" };
+
+function catOf(name) {
+  let hit = FOODS.find(f => f[0] === name);
+  if (!hit) {
+    // カタカナ・ひらがなの違いは同じとみなす（サバ＝さば）
+    const h = toHira(name);
+    hit = FOODS.find(f => toHira(f[0]) === h || f[1] === h);
+  }
+  return hit ? hit[2] : "その他";
+}
+
+// ===== 表記ゆれの統一（醤油→しょうゆ など） =====
+const ALIAS = {
+  "醤油": "しょうゆ", "お醤油": "しょうゆ", "しょう油": "しょうゆ", "正油": "しょうゆ",
+  "味噌": "みそ", "お味噌": "みそ", "ミソ": "みそ",
+  "たまご": "卵", "玉子": "卵", "タマゴ": "卵",
+  "人参": "にんじん", "ニンジン": "にんじん",
+  "玉葱": "玉ねぎ", "たまねぎ": "玉ねぎ", "タマネギ": "玉ねぎ", "玉ネギ": "玉ねぎ",
+  "ネギ": "ねぎ", "葱": "ねぎ", "長ネギ": "長ねぎ",
+  "じゃが芋": "じゃがいも", "ジャガイモ": "じゃがいも", "馬鈴薯": "じゃがいも",
+  "南瓜": "かぼちゃ", "カボチャ": "かぼちゃ",
+  "大根": "大根", "だいこん": "大根", "ダイコン": "大根",
+  "胡麻油": "ごま油", "ゴマ油": "ごま油",
+  "胡瓜": "きゅうり", "キュウリ": "きゅうり",
+  "茄子": "なす", "ナス": "なす",
+  "椎茸": "しいたけ", "シイタケ": "しいたけ",
+  "生姜": "しょうが", "ショウガ": "しょうが",
+  "お酢": "酢", "お米": "米", "ご飯": "ごはん",
+  "豚コマ": "豚こま", "合挽き肉": "合い挽き肉", "あいびき肉": "合い挽き肉",
+  "鶏卵": "卵", "牛コマ肉": "牛こま肉", "めん つゆ": "めんつゆ", "麺つゆ": "めんつゆ"
+};
+function normalizeName(s) {
+  s = s.trim().replace(/　/g, '');
+  return ALIAS[s] || s;
+}
+
+// ===== あいまいマッチ（レシピ「わかめ」⇔ 食材「乾燥わかめ」を同じとみなす） =====
+// 誤爆しやすい組み合わせは除外（ねぎ≠玉ねぎ など）
+const MATCH_BLOCK = [
+  ["ねぎ", "玉ねぎ"], ["そば", "焼きそば麺"], ["うどん", "焼きうどん"],
+  ["米", "米粉"], ["トマト", "トマト缶"], ["のり", "青のり"]
+];
+function blocked(a, b) {
+  return MATCH_BLOCK.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+}
+// レシピの材料名に合う「今ある食材」を探す（なければnull）
+function findZairyo(name) {
+  if (data.zairyo.includes(name)) return name;
+  if (name.length < 2) return null;  // 塩・酢・卵など1文字は完全一致のみ（塩昆布と混ざらないように）
+  return data.zairyo.find(z =>
+    z.length >= 2 && !blocked(name, z) && (z.includes(name) || name.includes(z))
+  ) || null;
+}
+function hasIng(name) { return findZairyo(name) !== null; }
+
+// 残る系（常備品）：「作った！」でも減らないカテゴリ
+const STOCK_CATS = ["調味料", "主食"];
+function isStock(name) { return STOCK_CATS.includes(catOf(name)); }
+
+// カタカナ→ひらがな変換
+function toHira(s) {
+  return s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+
+// ===== データ =====
+const SAMPLE_SIDES = [
+  { name: "ほうれん草のおひたし", type: "副菜", ing: ["ほうれん草", "しょうゆ"] },
+  { name: "きんぴらごぼう", type: "副菜", ing: ["ごぼう", "にんじん", "ごま油"] },
+  { name: "冷奴", type: "副菜", ing: ["豆腐", "ねぎ", "しょうゆ"] },
+  { name: "ポテトサラダ", type: "副菜", ing: ["じゃがいも", "きゅうり", "ハム", "マヨネーズ"] },
+  { name: "みそ汁", type: "汁物", ing: ["豆腐", "わかめ", "みそ"] },
+  { name: "豚汁", type: "汁物", ing: ["豚肉", "大根", "にんじん", "ごぼう", "みそ"] },
+  { name: "わかめスープ", type: "汁物", ing: ["わかめ", "ねぎ", "鶏ガラスープの素"] }
+];
+
+let data = JSON.parse(localStorage.getItem('kondate') || 'null') || {
+  zairyo: [],
+  recipes: [
+    { name: "カレー", type: "主菜", ing: ["じゃがいも", "にんじん", "玉ねぎ", "豚肉", "カレールー"] },
+    { name: "肉じゃが", type: "主菜", ing: ["じゃがいも", "にんじん", "玉ねぎ", "牛肉"] },
+    { name: "しょうが焼き", type: "主菜", ing: ["豚肉", "玉ねぎ", "キャベツ", "しょうが"] },
+    { name: "焼き魚定食", type: "主菜", ing: ["鮭", "大根"] },
+    { name: "オムライス", type: "主菜", ing: ["卵", "ごはん", "玉ねぎ", "鶏肉", "ケチャップ"] },
+    { name: "野菜炒め", type: "主菜", ing: ["キャベツ", "にんじん", "ピーマン", "豚肉"] },
+    { name: "うどん", type: "主菜", ing: ["うどん", "ねぎ", "卵"] },
+    ...SAMPLE_SIDES
+  ],
+  menu: [],
+  shopping: [],
+  rules: {},      // {月: "" | "SKIP" | メニュー名}
+  history: {},    // {メニュー名: 最後に作った日時}
+  lastMenu: []    // 前回の献立に入っていたメニュー名
+};
+
+// 古いデータからの引っ越し（種類がないレシピは主菜に。副菜サンプルも追加）
+if (!data.rules) data.rules = {};
+if (!data.history) data.history = {};
+if (!data.lastMenu) data.lastMenu = [];
+data.recipes.forEach(r => { if (!r.type) r.type = "主菜"; });
+if (!data.v2) {
+  if (!data.recipes.some(r => r.type === "副菜")) data.recipes.push(...SAMPLE_SIDES);
+  data.menu = [];  // 献立の形が変わったので作り直してもらう
+  data.v2 = true;
+}
+if (!data.frozen) data.frozen = [];  // ❄️冷凍マークが付いた食材名
+if (!data.v3) {
+  ["豚肉", "牛こま肉", "鶏肉", "合い挽き肉", "鶏ひき肉"].forEach(n => {
+    if (data.zairyo.includes(n) && !data.frozen.includes(n)) data.frozen.push(n);
+  });
+  data.v3 = true;
+}
+// 学習した食材（過去に登録したもの＝予測変換に出す）
+if (!data.learned) data.learned = [];
+if (!data.v5) {
+  const all = [
+    ...data.zairyo,
+    ...data.shopping.map(s => s.name),
+    ...data.recipes.flatMap(r => r.ing)
+  ];
+  all.forEach(n => { if (!data.learned.includes(n)) data.learned.push(n); });
+  data.recipes.forEach(r => { if (!r.rate) r.rate = 2; });  // ⭐評価（1〜3、2がふつう）
+  data.v5 = true;
+}
+
+// カレー・うどんは「単品OK」（副菜・汁物なしでOKな一品もの）に（一度だけ）
+if (!data.v7) {
+  data.recipes.forEach(r => {
+    if (["カレー", "うどん"].includes(r.name)) r.solo = true;
+  });
+  data.v7 = true;
+}
+
+// ともたさん家のみそ汁レパートリーを追加（一度だけ）
+if (!data.v6) {
+  [
+    { name: "大根のみそ汁", ing: ["大根", "みそ", "だしの素"] },
+    { name: "小松菜と油揚げのみそ汁", ing: ["小松菜", "油揚げ", "みそ", "だしの素"] },
+    { name: "豆腐のみそ汁", ing: ["豆腐", "ねぎ", "みそ", "だしの素"] },
+    { name: "じゃがいもと卵のみそ汁", ing: ["じゃがいも", "卵", "みそ", "だしの素"] },
+    { name: "じゃがいもと玉ねぎのみそ汁", ing: ["じゃがいも", "玉ねぎ", "みそ", "だしの素"] },
+    { name: "なめこと豆腐のみそ汁", ing: ["なめこ", "豆腐", "みそ", "だしの素"] },
+    { name: "なすと油揚げのみそ汁", ing: ["なす", "油揚げ", "みそ", "だしの素"] }
+  ].forEach(r => {
+    if (!data.recipes.some(x => x.name === r.name)) {
+      data.recipes.push({ name: r.name, type: "汁物", ing: r.ing, rate: 2 });
+    }
+  });
+  data.v6 = true;
+}
+
+// 登録済みデータの表記ゆれを一度きれいにする（醤油→しょうゆ など）
+if (!data.v4) {
+  data.zairyo = [...new Set(data.zairyo.map(normalizeName))];
+  data.frozen = [...new Set(data.frozen.map(normalizeName))];
+  data.shopping = data.shopping.filter((s, i, arr) => {
+    s.name = normalizeName(s.name);
+    return arr.findIndex(x => normalizeName(x.name) === s.name) === i;
+  });
+  data.recipes.forEach(r => { r.ing = [...new Set(r.ing.map(normalizeName))]; });
+  data.v4 = true;
+}
+save();
+
+function save() { localStorage.setItem('kondate', JSON.stringify(data)); }
+
+const DAYS = ["月", "火", "水", "木", "金", "土", "日"];
+
+// ===== お知らせトースト =====
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ===== ページ切替 =====
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ===== 予測変換 =====
+// 過去に登録した食材を学習する
+function learn(name) {
+  if (name && !data.learned.includes(name)) data.learned.push(name);
+}
+function updateSuggest(inputId, boxId, onPick) {
+  const raw = document.getElementById(inputId).value.trim();
+  const box = document.getElementById(boxId);
+  const q = toHira(raw);
+  if (!q) { box.innerHTML = ''; return; }
+  // 学習した食材（自分が登録したことのあるもの）を優先して出す
+  const learnedHits = data.learned.filter(name =>
+    name.startsWith(raw) || toHira(name).startsWith(q) || name.includes(raw)
+  );
+  const dictHits = FOODS.filter(([name, yomi]) =>
+    (yomi.startsWith(q) || name.startsWith(raw)) && !learnedHits.includes(name)
+  ).map(([name]) => name);
+  const hits = [...learnedHits, ...dictHits].slice(0, 8);
+  box.innerHTML = hits.map(name =>
+    `<button type="button" onclick="${onPick}('${name.replace(/'/g, "\\'")}')">${name}</button>`).join('');
+}
+function pickZairyo(name) {
+  if (data.zairyo.includes(name)) { toast(`「${name}」はもう登録されてるよ😊`); }
+  else data.zairyo.push(name);
+  document.getElementById('zairyoInput').value = '';
+  document.getElementById('zairyoSuggest').innerHTML = '';
+  save(); render();
+}
+function pickShop(name) {
+  if (data.shopping.some(s => s.name === name)) { toast(`「${name}」はもうリストにあるよ😊`); }
+  else data.shopping.push({ name, done: false, manual: true });
+  document.getElementById('shopInput').value = '';
+  document.getElementById('shopSuggest').innerHTML = '';
+  save(); render();
+}
+
+// ===== 食材 =====
+function addZairyo() {
+  const input = document.getElementById('zairyoInput');
+  const v = normalizeName(input.value);
+  if (!v) return;
+  if (data.zairyo.includes(v)) { toast(`「${v}」はもう登録されてるよ😊`); }
+  else { data.zairyo.push(v); learn(v); }
+  input.value = '';
+  document.getElementById('zairyoSuggest').innerHTML = '';
+  save(); render();
+}
+function delZairyo(name) {
+  data.zairyo = data.zairyo.filter(z => z !== name);
+  data.frozen = data.frozen.filter(f => f !== name);
+  save(); render();
+}
+// ❄️冷凍マークの切り替え（食材名をタップ）
+function isFrozen(name) { return data.frozen.includes(name); }
+function toggleFrozen(name) {
+  if (isFrozen(name)) data.frozen = data.frozen.filter(f => f !== name);
+  else data.frozen.push(name);
+  save(); render();
+}
+// 常備品の「切れそう」→ 買い物リストに入れる／もう一度押すと外す
+function toggleLow(name) {
+  const idx = data.shopping.findIndex(s => s.name === name);
+  if (idx >= 0) data.shopping.splice(idx, 1);
+  else data.shopping.push({ name, done: false, manual: true });
+  save(); render();
+}
+
+// ===== レシピ =====
+let currentType = "主菜";
+function setType(t, btn) {
+  currentType = t;
+  document.querySelectorAll('#typeRow button').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+}
+let editingIndex = null;  // 編集中のメニュー番号（nullなら新規追加）
+
+function addRecipe() {
+  const name = document.getElementById('recipeName').value.trim();
+  const ing = document.getElementById('recipeIng').value.trim()
+    .split(/[、,，\s]+/).filter(x => x).map(normalizeName);
+  if (!name) return;
+  const dup = data.recipes.findIndex(r => r.name === name);
+  if (editingIndex === null) {
+    if (dup >= 0) { toast(`「${name}」はもう登録されてるよ😊`); return; }
+    data.recipes.push({ name, type: currentType, ing, rate: 2 });
+    toast(`「${name}」を追加しました`);
+  } else {
+    if (dup >= 0 && dup !== editingIndex) { toast(`「${name}」はもう登録されてるよ😊`); return; }
+    const r = data.recipes[editingIndex];
+    const oldName = r.name;
+    r.name = name; r.type = currentType; r.ing = ing;
+    // 名前を変えたら、献立・曜日ルール・作った記録も新しい名前に付け替える
+    if (oldName !== name) {
+      data.menu.forEach(m => { if (m.items) m.items = m.items.map(n => n === oldName ? name : n); });
+      Object.keys(data.rules).forEach(d => { if (data.rules[d] === oldName) data.rules[d] = name; });
+      if (data.history[oldName]) { data.history[name] = data.history[oldName]; delete data.history[oldName]; }
+    }
+    toast(`「${name}」を更新しました✏️`);
+    cancelEdit();
+  }
+  ing.forEach(learn);
+  document.getElementById('recipeName').value = '';
+  document.getElementById('recipeIng').value = '';
+  save(); render();
+}
+
+// ✏️で入力欄に呼び出して編集
+function editRecipe(i) {
+  const r = data.recipes[i];
+  editingIndex = i;
+  document.getElementById('recipeName').value = r.name;
+  document.getElementById('recipeIng').value = r.ing.join('、');
+  document.querySelectorAll('#typeRow button').forEach(b => {
+    b.classList.toggle('sel', b.textContent.includes(r.type));
+  });
+  currentType = r.type;
+  document.getElementById('recipeAddBtn').textContent = '更新';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast(`「${r.name}」を編集中✏️ 直して「更新」を押してね`);
+}
+function cancelEdit() {
+  editingIndex = null;
+  document.getElementById('recipeAddBtn').textContent = '追加';
+}
+// 🍛単品OK：一品で完結するメニュー（副菜・汁物を付けない）
+function toggleSolo(i) {
+  const r = data.recipes[i];
+  r.solo = !r.solo;
+  toast(r.solo ? `「${r.name}」は単品OK！副菜・汁物なしにします🍛` : `「${r.name}」はセットに戻しました🍱`);
+  save(); render();
+}
+
+// ⭐評価：タップで ⭐→⭐⭐→⭐⭐⭐→⭐ とくるくる切替
+function cycleRate(i) {
+  const r = data.recipes[i];
+  r.rate = (r.rate || 2) % 3 + 1;
+  const msg = { 1: '⭐ いまいち…献立に出にくくします', 2: '⭐⭐ ふつう', 3: '⭐⭐⭐ 大好き！よく出るようにします' };
+  toast(msg[r.rate]);
+  save(); render();
+}
+function delRecipe(i) {
+  if (!confirm(data.recipes[i].name + ' を削除する？')) return;
+  data.recipes.splice(i, 1);
+  cancelEdit();
+  save(); render();
+}
+
+// ===== 曜日ルール =====
+function setRule(day, val) {
+  data.rules[day] = val;
+  save();
+}
+
+// ===== 献立づくり =====
+// 点数：今ある食材が多い＋最近作ってない＋前回の献立にない＋⭐が多い ほど高い
+function scoreRecipe(r) {
+  const have = r.ing.filter(i => hasIng(i)).length;
+  let s = have + Math.random() * 2;
+  s += ((r.rate || 2) - 2) * 2.5;  // ⭐1は出にくく、⭐⭐⭐は出やすく
+  const last = data.history[r.name] || 0;
+  const days = (Date.now() - last) / 86400000;
+  if (days < 7) s -= 3;
+  else if (days < 14) s -= 1.5;
+  if (data.lastMenu.includes(r.name)) s -= 2;
+  return s;
+}
+// メニュー名から材料（調味料などの常備品は除く）を取り出す
+function ingOf(name) {
+  const r = data.recipes.find(r => r.name === name);
+  return r ? r.ing.filter(x => !isStock(x)) : [];
+}
+function pick(type, used, avoidIng = []) {
+  const pool = data.recipes.filter(r => r.type === type);
+  if (!pool.length) return null;
+  // 今週すでに出た回数×4点マイナス → 同じものの連発を防いでローテーションさせる
+  // 同じ日の他の品と食材がかぶるほどマイナス → じゃがいも×じゃがいも問題を防ぐ
+  return pool.map(r => {
+    const overlap = r.ing.filter(x => !isStock(x) && avoidIng.includes(x)).length;
+    return { r, s: scoreRecipe(r) - used.filter(u => u === r.name).length * 4 - overlap * 3 };
+  }).sort((a, b) => b.s - a.s)[0].r.name;
+}
+function makeMenu() {
+  if (!data.recipes.some(r => r.type === "主菜")) { alert('先に「メニュー」で主菜を登録してね'); return; }
+  data.lastMenu = data.menu.flatMap(m => m.items || []);
+  data.menu = [];
+  const usedMain = [], usedSide = [], usedSoup = [];
+  DAYS.forEach(day => {
+    const rule = data.rules[day] || "";
+    if (rule === "SKIP") { data.menu.push({ day, skip: true }); return; }
+    const main = rule || pick("主菜", usedMain);
+    if (main) usedMain.push(main);
+    const mainR = data.recipes.find(r => r.name === main);
+    if (mainR && mainR.solo) {
+      // 単品OKメニューの日は副菜・汁物なし
+      data.menu.push({ day, items: [main], fixed: !!rule, cooked: false });
+      return;
+    }
+    const side = pick("副菜", usedSide, ingOf(main));
+    const soup = pick("汁物", usedSoup, [...ingOf(main), ...ingOf(side)]);
+    if (side) usedSide.push(side);
+    if (soup) usedSoup.push(soup);
+    data.menu.push({ day, items: [main, side, soup].filter(x => x), fixed: !!rule, cooked: false });
+  });
+  updateShopping();
+  save(); render();
+}
+function rerollDay(i) {
+  const m = data.menu[i];
+  const used = data.menu.flatMap(x => x.items || []);
+  const recipes = m.items.map(n => data.recipes.find(r => r.name === n)).filter(x => x);
+  const newItems = [];
+  recipes.forEach(r => {
+    const avoid = newItems.flatMap(ingOf);
+    newItems.push((m.fixed && r.type === "主菜") ? r.name : (pick(r.type, used, avoid) || r.name));
+  });
+  m.items = newItems;
+  // 選び直した主菜が単品OKなら副菜・汁物を外し、逆なら付け直す
+  const mainR = data.recipes.find(r => r.name === m.items[0]);
+  if (mainR && mainR.type === "主菜") {
+    if (mainR.solo) m.items = [mainR.name];
+    else if (m.items.length === 1) {
+      const side = pick("副菜", used);
+      const soup = pick("汁物", used);
+      m.items = [mainR.name, side, soup].filter(x => x);
+    }
+  }
+  m.cooked = false;
+  updateShopping();
+  save(); render();
+}
+
+// その品だけ選び直す（汁物だけチェンジ、など）
+function rerollItem(i, name) {
+  const m = data.menu[i];
+  const r = data.recipes.find(x => x.name === name);
+  if (!r) return;
+  const used = data.menu.flatMap(x => x.items || []);
+  const avoid = m.items.filter(n => n !== name).flatMap(ingOf);
+  const nu = pick(r.type, used, avoid) || name;
+  m.items = m.items.map(n => n === name ? nu : n);
+  updateShopping();
+  save(); render();
+}
+
+// 献立からその品だけ外す（今日は副菜なし、など）
+function dropItem(i, name) {
+  const m = data.menu[i];
+  m.items = m.items.filter(n => n !== name);
+  updateShopping();
+  toast(`「${name}」を${m.day}曜日から外しました`);
+  save(); render();
+}
+
+// 「作った！」→ 使った食材を減らして、作った日を記録
+function cookDay(i) {
+  const m = data.menu[i];
+  if (m.cooked) {
+    if (!confirm('「作った」を取り消す？（使った食材を元に戻します）')) return;
+    m.cooked = false;
+    (m.usedIng || []).forEach(x => { if (!data.zairyo.includes(x)) data.zairyo.push(x); });
+    m.usedIng = [];
+  } else {
+    m.cooked = true;
+    const ings = m.items.flatMap(n => {
+      const r = data.recipes.find(r => r.name === n);
+      return r ? r.ing : [];
+    });
+    // 実際に家にあった食材だけ減らす（常備品は減らさない）
+    // レシピの材料名を、実際にある食材名に読み替えてから減らす（わかめ→乾燥わかめ）
+    m.usedIng = [...new Set(ings.map(x => findZairyo(x)).filter(x => x && !isStock(x)))];
+    data.zairyo = data.zairyo.filter(z => !m.usedIng.includes(z));
+    data.frozen = data.frozen.filter(f => data.zairyo.includes(f));
+    m.items.forEach(n => { data.history[n] = Date.now(); });
+  }
+  save(); render();
+}
+
+// ===== 買い物リスト =====
+function updateShopping() {
+  const need = new Set();
+  data.menu.forEach(m => {
+    if (m.cooked || m.skip) return;
+    (m.items || []).forEach(n => {
+      const r = data.recipes.find(r => r.name === n);
+      if (r) r.ing.forEach(i => { if (!hasIng(i)) need.add(i); });
+    });
+  });
+  const manual = data.shopping.filter(s => s.manual);
+  data.shopping = [...need].map(name => {
+    const old = data.shopping.find(s => s.name === name);
+    return { name, done: old ? old.done : false };
+  }).concat(manual.filter(m => !need.has(m.name)));
+}
+function addShop() {
+  const input = document.getElementById('shopInput');
+  const v = normalizeName(input.value);
+  if (!v) return;
+  if (data.shopping.some(s => s.name === v)) { toast(`「${v}」はもうリストにあるよ😊`); }
+  else { data.shopping.push({ name: v, done: false, manual: true }); learn(v); }
+  input.value = '';
+  document.getElementById('shopSuggest').innerHTML = '';
+  save(); render();
+}
+function toggleShop(i) {
+  const item = data.shopping[i];
+  item.done = !item.done;
+  if (item.done && !data.zairyo.includes(item.name)) data.zairyo.push(item.name);
+  if (!item.done) data.zairyo = data.zairyo.filter(z => z !== item.name);
+  save(); render();
+}
+function delShop(i) { data.shopping.splice(i, 1); save(); render(); }
+
+// ===== データの書き出し・復元 =====
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = `献立データ_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importData(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(reader.result);
+      if (!d.recipes || !d.zairyo) throw new Error();
+      if (!confirm('今のデータをファイルの内容に置き換えます。いい？')) return;
+      data = d;
+      if (!data.rules) data.rules = {};
+      if (!data.history) data.history = {};
+      if (!data.lastMenu) data.lastMenu = [];
+      save(); render(); renderRules();
+      alert('復元できました！🎉');
+    } catch {
+      alert('このファイルは献立アプリのデータではないみたい…💦');
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+// ===== 画面表示 =====
+function esc(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const TYPE_MARK = { "主菜": "", "副菜": "副", "汁物": "汁" };
+
+function renderRules() {
+  const mains = data.recipes.filter(r => r.type === "主菜");
+  document.getElementById('ruleRows').innerHTML = DAYS.map(day => {
+    const cur = data.rules[day] || "";
+    const opts = [
+      `<option value="" ${cur === "" ? "selected" : ""}>おまかせ</option>`,
+      `<option value="SKIP" ${cur === "SKIP" ? "selected" : ""}>🍴 外食・お休み</option>`,
+      ...mains.map(r => `<option value="${esc(r.name)}" ${cur === r.name ? "selected" : ""}>${esc(r.name)}</option>`)
+    ].join('');
+    return `<div class="rule-row"><span class="d">${day}</span><select onchange="setRule('${day}', this.value)">${opts}</select></div>`;
+  }).join('');
+}
+
+function render() {
+  // 食材（カテゴリごと）
+  const zl = document.getElementById('zairyoList');
+  let zhtml = '';
+  CAT_ORDER.forEach(cat => {
+    const items = data.zairyo.filter(z => catOf(z) === cat);
+    if (!items.length) return;
+    zhtml += `<div class="cat-title">${CAT_ICON[cat]} ${cat}</div><ul class="list">` +
+      items.map(z => {
+        const inList = data.shopping.some(s => s.name === z && !s.done);
+        const lowBtn = isStock(z)
+          ? `<button class="low${inList ? ' on' : ''}" onclick="toggleLow('${z.replace(/'/g, "\\'")}')">${inList ? '🛒 リスト入り' : '切れそう'}</button>`
+          : '';
+        const jsName = z.replace(/'/g, "\\'");
+        return `<li><span class="name" onclick="toggleFrozen('${jsName}')">${esc(z)}${isFrozen(z) ? ' ❄️' : ''}</span>${lowBtn}<button class="del" onclick="delZairyo('${jsName}')">✕</button></li>`;
+      }).join('') +
+      `</ul>`;
+  });
+  zl.innerHTML = zhtml;
+  document.getElementById('zairyoEmpty').style.display = data.zairyo.length ? 'none' : 'block';
+
+  // レシピ（主菜→副菜→汁物の順）
+  const rl = document.getElementById('recipeList');
+  rl.innerHTML = ["主菜", "副菜", "汁物"].map(t =>
+    data.recipes.map((r, i) => ({ r, i })).filter(x => x.r.type === t).map(({ r, i }) =>
+      `<div class="recipe-card">
+        <div class="title"><span class="badge b${r.type}">${r.type}</span><span class="nm">${esc(r.name)}</span>${r.type === "主菜" ? `<button class="solo${r.solo ? ' on' : ''}" onclick="toggleSolo(${i})">${r.solo ? '🍛単品OK' : '🍱セット'}</button>` : ''}<span class="stars" onclick="cycleRate(${i})">${'⭐'.repeat(r.rate || 2)}</span><button class="del" onclick="editRecipe(${i})">✏️</button><button class="del" onclick="delRecipe(${i})">✕</button></div>
+        <div class="ing">${r.ing.map(esc).join('・')}</div>
+      </div>`).join('')
+  ).join('');
+  document.getElementById('recipeEmpty').style.display = data.recipes.length ? 'none' : 'block';
+
+  // 献立
+  const ml = document.getElementById('menuList');
+  ml.innerHTML = data.menu.map((m, i) => {
+    if (m.skip) {
+      return `<div class="menu-day"><span class="day">${m.day}</span><span class="meal">🍴 外食・お休み</span></div>`;
+    }
+    const recipes = m.items.map(n => data.recipes.find(r => r.name === n)).filter(x => x);
+    const main = recipes.find(r => r.type === "主菜");
+    const subs = recipes.filter(r => r.type !== "主菜");
+    const allIng = [...new Set(recipes.flatMap(r => r.ing))];
+    const have = [...new Set(allIng.map(x => findZairyo(x)).filter(Boolean))];
+    return `<div class="menu-day ${m.cooked ? 'cooked' : ''}">
+      <span class="day">${m.day}</span>
+      <span class="meal">
+        <span class="meal-name">${main ? esc(main.name) : ''}${m.fixed ? ' 📌' : ''}</span><br>
+        ${subs.length ? `<span class="sub">${subs.map(r => { const jq = r.name.replace(/'/g, "\\'"); return TYPE_MARK[r.type] + '：' + esc(r.name) + (m.cooked ? '' : ` <button class="subdel" onclick="rerollItem(${i},'${jq}')">🔄</button><button class="subdel" onclick="dropItem(${i},'${jq}')">✕</button>`); }).join('　')}</span><br>` : ''}
+        <span class="have">${m.cooked ? 'おつかれさま！🎉' : (have.length ? 'あるもの：' + have.map(x => esc(x) + (isFrozen(x) ? '❄️' : '')).join('・') : '')}</span>
+      </span>
+      <span class="btns">
+        <button class="cook" onclick="cookDay(${i})">${m.cooked ? '✓ 完了' : '作った！'}</button>
+        ${m.cooked ? '' : `<button class="reroll" onclick="rerollDay(${i})">🔄</button>`}
+      </span>
+    </div>`;
+  }).join('');
+
+  // 買い物
+  const sl = document.getElementById('shopList');
+  sl.innerHTML = data.shopping.map((s, i) =>
+    `<li class="${s.done ? 'done' : ''}">
+      <span class="check" onclick="toggleShop(${i})">${s.done ? '✓' : ''}</span>
+      <span class="name" onclick="toggleShop(${i})">${esc(s.name)}</span>
+      <button class="del" onclick="delShop(${i})">✕</button>
+    </li>`).join('');
+  document.getElementById('shopEmpty').style.display = data.shopping.length ? 'none' : 'block';
+
+  renderRules();
+}
+
+// 入力イベント
+// 日本語入力の「変換確定エンター」では反応しないようにするチェック
+function realEnter(e) {
+  return e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
+}
+
+const zi = document.getElementById('zairyoInput');
+zi.addEventListener('input', () => updateSuggest('zairyoInput', 'zairyoSuggest', 'pickZairyo'));
+zi.addEventListener('keydown', e => { if (realEnter(e)) addZairyo(); });
+
+const si = document.getElementById('shopInput');
+si.addEventListener('input', () => updateSuggest('shopInput', 'shopSuggest', 'pickShop'));
+si.addEventListener('keydown', e => { if (realEnter(e)) addShop(); });
+
+// メニュー名でエンター → 材料の入力欄へ移動（いきなり登録しない）
+document.getElementById('recipeName').addEventListener('keydown', e => {
+  if (realEnter(e)) document.getElementById('recipeIng').focus();
+});
+document.getElementById('recipeIng').addEventListener('keydown', e => { if (realEnter(e)) addRecipe(); });
+
+render();
+
+// PWA：オフラインでも動くようにする（公開サーバー上でのみ有効）
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
