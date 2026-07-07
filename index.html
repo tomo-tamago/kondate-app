@@ -654,6 +654,8 @@ const ALIAS = {
   "椎茸": "しいたけ", "シイタケ": "しいたけ",
   "生姜": "しょうが", "ショウガ": "しょうが",
   "お酢": "酢", "お米": "米", "ご飯": "ごはん",
+  "塩胡椒": "塩コショウ", "塩こしょう": "塩コショウ", "しおこしょう": "塩コショウ",
+  "胡椒": "こしょう", "コショウ": "こしょう",
   "豚コマ": "豚こま", "合挽き肉": "合い挽き肉", "あいびき肉": "合い挽き肉",
   "鶏卵": "卵", "牛コマ肉": "牛こま肉", "めん つゆ": "めんつゆ", "麺つゆ": "めんつゆ"
 };
@@ -775,6 +777,19 @@ if (!data.v6) {
   });
   data.v6 = true;
 }
+
+// 表記ゆれ辞書を増やしたら、この関数でデータを再お掃除する
+function cleanupNames() {
+  data.zairyo = [...new Set(data.zairyo.map(normalizeName))];
+  data.frozen = [...new Set(data.frozen.map(normalizeName))];
+  data.shopping = data.shopping.filter((s, i, arr) => {
+    s.name = normalizeName(s.name);
+    return arr.findIndex(x => normalizeName(x.name) === s.name) === i;
+  });
+  data.recipes.forEach(r => { r.ing = [...new Set(r.ing.map(normalizeName))]; });
+}
+// 塩胡椒→塩コショウ対応（一度だけ再お掃除）
+if (!data.v8) { cleanupNames(); data.v8 = true; }
 
 // 登録済みデータの表記ゆれを一度きれいにする（醤油→しょうゆ など）
 if (!data.v4) {
