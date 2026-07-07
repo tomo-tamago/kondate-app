@@ -502,6 +502,11 @@
     </div>
   </details>
 
+  <details>
+    <summary>🥕 今ある食材で作れるメニュー</summary>
+    <div class="inner" id="cookableList"></div>
+  </details>
+
   <div class="hint">今ある食材が多く使えるメニューを優先。最近作ったものは出にくくなります。🔄で1日だけ変更、「作った！」で使った食材が自動で減ります</div>
   <div id="menuList"></div>
 </div>
@@ -1224,6 +1229,24 @@ function render() {
       </span>
     </div>`;
   }).join('');
+
+  // 今ある食材で作れるメニュー
+  const ready = [], almost = [];
+  data.recipes.forEach(r => {
+    const missing = r.ing.filter(x => !hasIng(x));
+    if (missing.length === 0) ready.push(r);
+    else if (missing.length === 1) almost.push({ r, miss: missing[0] });
+  });
+  const typeIcon = { "主菜": "🍖", "副菜": "🥗", "汁物": "🍲" };
+  document.getElementById('cookableList').innerHTML =
+    (ready.length
+      ? `<div class="hint">✅ ぜんぶ揃ってる！今すぐ作れます</div>` +
+        ready.map(r => `<div style="padding:6px 4px;font-size:15px;">${typeIcon[r.type]} ${esc(r.name)}</div>`).join('')
+      : `<div class="hint">今ぜんぶ揃っているメニューはありません💦</div>`) +
+    (almost.length
+      ? `<div class="hint" style="margin-top:10px;">🛒 あと1つ買えば作れます</div>` +
+        almost.map(({ r, miss }) => `<div style="padding:6px 4px;font-size:15px;">${typeIcon[r.type]} ${esc(r.name)}<span style="color:var(--gray);font-size:13px;">（あと：${esc(miss)}）</span></div>`).join('')
+      : '');
 
   // 買い物
   const sl = document.getElementById('shopList');
